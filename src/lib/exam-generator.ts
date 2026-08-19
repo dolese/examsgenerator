@@ -113,15 +113,17 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
       );
       const isObjective = tpl.questionType === "objective";
       if (isObjective) objectiveIndex += 1;
-      questions.push({
+      const base: GeneratedQuestion = {
         number: isObjective ? `(${romanize(objectiveIndex)})` : `${i + 1}.`,
         text: stem,
-        options: isObjective
-          ? (OBJECTIVE_OPTIONS[Math.floor(rand() * OBJECTIVE_OPTIONS.length)] ?? OBJECTIVE_OPTIONS[0])
-          : undefined,
         marks: tpl.marksPerQuestion,
         topic,
-      });
+      };
+      if (isObjective) {
+        base.options =
+          OBJECTIVE_OPTIONS[Math.floor(rand() * OBJECTIVE_OPTIONS.length)] ?? OBJECTIVE_OPTIONS[0]!;
+      }
+      questions.push(base);
     }
 
     const answered = tpl.answerAll ? count : Math.max(1, Math.round(count * 0.6));
