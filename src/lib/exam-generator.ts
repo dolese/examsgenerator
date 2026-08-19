@@ -93,8 +93,8 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
   const topics = config.topics.length ? config.topics : subject.topics;
 
   let topicCursor = Math.floor(rand() * topics.length);
-  const nextTopic = () => {
-    const t = topics[topicCursor % topics.length];
+  const nextTopic = (): string => {
+    const t = topics[topicCursor % topics.length] ?? "the syllabus";
     topicCursor += 1;
     return t;
   };
@@ -107,14 +107,17 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
 
     for (let i = 0; i < count; i++) {
       const topic = nextTopic();
-      const stem = stems[Math.floor(rand() * stems.length)].replace(/{topic}/g, topic.toLowerCase());
+      const stem = (stems[Math.floor(rand() * stems.length)] ?? "Explain {topic}.").replace(
+        /{topic}/g,
+        topic.toLowerCase(),
+      );
       const isObjective = tpl.questionType === "objective";
       if (isObjective) objectiveIndex += 1;
       questions.push({
         number: isObjective ? `(${romanize(objectiveIndex)})` : `${i + 1}.`,
         text: stem,
         options: isObjective
-          ? OBJECTIVE_OPTIONS[Math.floor(rand() * OBJECTIVE_OPTIONS.length)]
+          ? (OBJECTIVE_OPTIONS[Math.floor(rand() * OBJECTIVE_OPTIONS.length)] ?? OBJECTIVE_OPTIONS[0])
           : undefined,
         marks: tpl.marksPerQuestion,
         topic,
@@ -122,8 +125,9 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
     }
 
     const answered = tpl.answerAll ? count : Math.max(1, Math.round(count * 0.6));
+    void si;
     return {
-      name: tpl.name.replace(/A|B|C/, () => ROMAN[si] ?? "A") === tpl.name ? tpl.name : tpl.name,
+      name: tpl.name,
       instruction: tpl.instruction,
       marks: answered * tpl.marksPerQuestion,
       questions,
