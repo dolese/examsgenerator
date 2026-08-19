@@ -65,8 +65,6 @@ function mulberry32(seed: number) {
   };
 }
 
-const ROMAN = ["A", "B", "C", "D", "E", "F"];
-
 function stemsFor(type: SectionTemplate["questionType"]) {
   switch (type) {
     case "objective":
@@ -100,7 +98,7 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
   };
 
   let objectiveIndex = 0;
-  const sections: GeneratedSection[] = subject.sections.map((tpl, si) => {
+  const sections: GeneratedSection[] = subject.sections.map((tpl) => {
     const count = scaleCount(tpl.questions, examType.scale);
     const stems = stemsFor(tpl.questionType);
     const questions: GeneratedQuestion[] = [];
@@ -127,7 +125,6 @@ export function generatePaper(config: GenerateConfig): GeneratedPaper {
     }
 
     const answered = tpl.answerAll ? count : Math.max(1, Math.round(count * 0.6));
-    void si;
     return {
       name: tpl.name,
       instruction: tpl.instruction,
