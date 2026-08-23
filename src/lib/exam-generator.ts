@@ -4,40 +4,49 @@ import {
   SUBJECTS,
   type ExamTypeId,
   type LevelId,
-  type SectionTemplate,
+  type Subject,
 } from "@/data/curriculum";
 import {
-  ESSAY_STEMS,
-  OBJECTIVE_OPTIONS,
-  OBJECTIVE_STEMS,
-  PRACTICAL_STEMS,
-  SHORT_STEMS,
-  STRUCTURED_STEMS,
-} from "@/data/stems";
+  blueprintsFor,
+  blueprintByKey,
+  type Blueprint,
+  type BlueprintSection,
+  type Slot,
+} from "@/data/blueprints";
+import { generalParts } from "@/data/general-bank";
+import { mathBuilders, type QPart } from "@/data/math-bank";
+import { mulberry32, pick, type Rand } from "@/lib/rand";
+
+export type { QPart };
 
 export interface GenerateConfig {
   level: LevelId;
   className: string;
   subjectCode: string;
+  blueprintKey?: string;
   examType: ExamTypeId;
   schoolName: string;
   year: number;
   topics: string[];
   seed: number;
+  /** Questions supplied by the AI writer, keyed by "sectionIndex:slotIndex". */
+  aiParts?: Record<string, QPart[]>;
 }
 
 export interface GeneratedQuestion {
   number: string;
-  text: string;
-  options?: string[];
+  parts: QPart[];
   marks: number;
   topic: string;
+  objective: boolean;
+  ai?: boolean;
 }
 
 export interface GeneratedSection {
   name: string;
   instruction: string;
   marks: number;
+  kind: string;
   questions: GeneratedQuestion[];
 }
 
@@ -45,152 +54,201 @@ export interface GeneratedPaper {
   schoolName: string;
   title: string;
   subjectLine: string;
+  paperCode: string;
   className: string;
   year: number;
   duration: number;
   totalMarks: number;
   nationalRef: string | null;
+  formatNote: string;
+  omrSheet: boolean;
+  assessorGrid: boolean;
   instructions: string[];
   sections: GeneratedSection[];
+  /** Slots the paper is built from, so the AI writer can fill the same shape. */
+  slotIndex: { key: string; topic: string; kind: string; marks: number }[];
 }
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+/* ------------------------------------------------------------------ */
+/* Blueprint resolution                                                */
+/* ------------------------------------------------------------------ */
+
+/** Subjects without a transcribed national paper fall back to their NECTA section shape. */
+function deriveBlueprint(subject: Subject, className: string): Blueprint {
+  let cursor = 0;
+  const topics = subject.topics.length ? subject.topics : ["the syllabus"];
+  const sections: BlueprintSection[] = subject.sections.map((tpl) => ({
+    name: tpl.name,
+    instruction: tpl.instruction,
+    kind: tpl.questionType,
+    choose: tpl.answerAll ? undefined : Math.max(1, Math.round(tpl.questions * 0.6)),
+    slots: Array.from({ length: tpl.questions }, () => {
+      const topic = topics[cursor % topics.length]!;
+      cursor += 1;
+      return { topic, marks: tpl.marksPerQuestion } satisfies Slot;
+    }),
+  }));
+
+  return {
+    key: `${subject.code}-derived`,
+    subjectCode: subject.code,
+    level: subject.level,
+    classNames: [className],
+    paperCode: subject.code,
+    paperName: subject.name.toUpperCase(),
+    duration: subject.duration,
+    instructions: [
+      `This paper consists of ${sections.length} section${sections.length > 1 ? "s" : ""}.`,
+      "Answer the questions as instructed in each section.",
+      "All necessary working and answers for each question must be shown clearly.",
+      "All writing must be in blue or black ink, except drawings which must be in pencil.",
+      "Cellular phones and any unauthorised materials are not allowed in the examination room.",
+      "Write your Examination Number on every page of your answer booklet(s).",
+    ],
+    sections,
+    sourceNote: `NECTA section structure for ${subject.code} ${subject.name}.`,
   };
 }
 
-function stemsFor(type: SectionTemplate["questionType"]) {
-  switch (type) {
-    case "objective":
-      return OBJECTIVE_STEMS;
-    case "short":
-      return SHORT_STEMS;
-    case "structured":
-      return STRUCTURED_STEMS;
-    case "essay":
-      return ESSAY_STEMS;
-    default:
-      return PRACTICAL_STEMS;
-  }
+export function availableBlueprints(subjectCode: string, className: string): Blueprint[] {
+  const found = blueprintsFor(subjectCode, className);
+  if (found.length) return found;
+  const subject = SUBJECTS.find((s) => s.code === subjectCode);
+  return subject ? [deriveBlueprint(subject, className)] : [];
 }
 
-function scaleCount(count: number, scale: number) {
-  return Math.max(1, Math.round(count * scale));
+function resolveBlueprint(config: GenerateConfig, subject: Subject): Blueprint {
+  if (config.blueprintKey) {
+    const explicit = blueprintByKey(config.blueprintKey);
+    if (explicit) return explicit;
+  }
+  return availableBlueprints(subject.code, config.className)[0] ?? deriveBlueprint(subject, config.className);
+}
+
+/* ------------------------------------------------------------------ */
+/* Paper building                                                      */
+/* ------------------------------------------------------------------ */
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+
+function slotMatchesTopics(slot: Slot, topics: string[]) {
+  if (!topics.length) return true;
+  const st = norm(slot.topic);
+  return topics.some((t) => {
+    const nt = norm(t);
+    return st.includes(nt) || nt.includes(st);
+  });
+}
+
+function partsForSlot(
+  level: LevelId,
+  subjectCode: string,
+  kind: string,
+  slot: Slot,
+  r: Rand,
+): QPart[] {
+  const builders = mathBuilders(level, slot.topic, kind);
+  if (builders && builders.length) return pick(r, builders)(r);
+  return generalParts(kind, slot.topic, r);
 }
 
 export function generatePaper(config: GenerateConfig): GeneratedPaper {
   const subject = SUBJECTS.find((s) => s.code === config.subjectCode)!;
   const examType = EXAM_TYPES.find((e) => e.id === config.examType)!;
-  const rand = mulberry32(config.seed);
-  const topics = config.topics.length ? config.topics : subject.topics;
+  const blueprint = resolveBlueprint(config, subject);
+  const r = mulberry32(config.seed * 7919 + blueprint.key.length);
 
-  let topicCursor = Math.floor(rand() * topics.length);
-  const nextTopic = (): string => {
-    const t = topics[topicCursor % topics.length] ?? "the syllabus";
-    topicCursor += 1;
-    return t;
-  };
+  const full = examType.scale >= 1;
+  let counter = 0;
+  const slotIndex: GeneratedPaper["slotIndex"] = [];
 
-  let objectiveIndex = 0;
-  const sections: GeneratedSection[] = subject.sections.map((tpl) => {
-    const count = scaleCount(tpl.questions, examType.scale);
-    const stems = stemsFor(tpl.questionType);
-    const questions: GeneratedQuestion[] = [];
-
-    for (let i = 0; i < count; i++) {
-      const topic = nextTopic();
-      const stem = (stems[Math.floor(rand() * stems.length)] ?? "Explain {topic}.").replace(
-        /{topic}/g,
-        topic.toLowerCase(),
-      );
-      const isObjective = tpl.questionType === "objective";
-      if (isObjective) objectiveIndex += 1;
-      const base: GeneratedQuestion = {
-        number: isObjective ? `(${romanize(objectiveIndex)})` : `${i + 1}.`,
-        text: stem,
-        marks: tpl.marksPerQuestion,
-        topic,
-      };
-      if (isObjective) {
-        base.options =
-          OBJECTIVE_OPTIONS[Math.floor(rand() * OBJECTIVE_OPTIONS.length)] ?? OBJECTIVE_OPTIONS[0]!;
-      }
-      questions.push(base);
+  const sections: GeneratedSection[] = blueprint.sections.map((section, si) => {
+    // Topic filter first, then scale down for shorter exam types.
+    let slots = section.slots.filter((s) => slotMatchesTopics(s, config.topics));
+    if (!slots.length) slots = section.slots;
+    if (!full) {
+      const keep = Math.max(1, Math.round(slots.length * examType.scale));
+      slots = slots.slice(0, keep);
     }
 
-    const answered = tpl.answerAll ? count : Math.max(1, Math.round(count * 0.6));
+    const questions: GeneratedQuestion[] = slots.map((slot, qi) => {
+      counter += 1;
+      const key = `${si}:${qi}`;
+      const ai = config.aiParts?.[key];
+      slotIndex.push({ key, topic: slot.topic, kind: section.kind, marks: slot.marks });
+      return {
+        number: `${counter}.`,
+        parts: ai && ai.length ? ai : partsForSlot(blueprint.level, subject.code, section.kind, slot, r),
+        marks: slot.marks,
+        topic: slot.topic,
+        objective: section.kind === "objective",
+        ai: Boolean(ai && ai.length),
+      };
+    });
+
+    const answered = section.choose ? Math.min(section.choose, questions.length) : questions.length;
+    const perQuestion = questions[0]?.marks ?? 0;
+    const marks = section.choose
+      ? answered * perQuestion
+      : questions.reduce((sum, q) => sum + q.marks, 0);
+
     return {
-      name: tpl.name,
-      instruction: tpl.instruction,
-      marks: answered * tpl.marksPerQuestion,
+      name: section.name,
+      instruction: section.instruction,
+      kind: section.kind,
+      marks,
       questions,
     };
   });
 
   const totalMarks = sections.reduce((sum, s) => sum + s.marks, 0);
-  const duration = Math.max(30, Math.round((subject.duration * examType.durationFactor) / 15) * 15);
+  const duration = full
+    ? blueprint.duration
+    : Math.max(30, Math.round((blueprint.duration * examType.durationFactor) / 15) * 15);
+
   const nationalRef = NATIONAL_EXAM_BY_CLASS[config.className] ?? null;
 
   return {
     schoolName: config.schoolName || "EXAMSTZ SECONDARY SCHOOL",
-    title: `${examType.name.toUpperCase()} - ${config.year}`,
-    subjectLine: `${subject.code} ${subject.name.toUpperCase()}`,
+    title: `${examType.name.toUpperCase()} — ${config.year}`,
+    subjectLine: blueprint.paperName,
+    paperCode: blueprint.paperCode,
     className: config.className,
     year: config.year,
     duration,
     totalMarks,
     nationalRef,
-    instructions: buildInstructions(sections, duration, config, nationalRef),
+    formatNote: blueprint.sourceNote,
+    omrSheet: Boolean(blueprint.omrSheet) && full,
+    assessorGrid: Boolean(blueprint.assessorGrid),
+    instructions: buildInstructions(blueprint, sections, duration, full),
     sections,
+    slotIndex,
   };
 }
 
-function romanize(n: number) {
-  const map: [number, string][] = [
-    [10, "x"],
-    [9, "ix"],
-    [5, "v"],
-    [4, "iv"],
-    [1, "i"],
-  ];
-  let out = "";
-  let value = n;
-  for (const [num, sym] of map) {
-    while (value >= num) {
-      out += sym;
-      value -= num;
-    }
-  }
-  return out;
-}
-
 function buildInstructions(
+  blueprint: Blueprint,
   sections: GeneratedSection[],
   duration: number,
-  config: GenerateConfig,
-  nationalRef: string | null,
+  full: boolean,
 ) {
-  const hours = Math.floor(duration / 60);
-  const mins = duration % 60;
-  const time = `${hours ? `${hours} Hour${hours > 1 ? "s" : ""}` : ""}${mins ? `${hours ? " " : ""}${mins} Minutes` : ""}`;
-  const list = [
-    `This paper consists of ${sections.length} section${sections.length > 1 ? "s" : ""}: ${sections.map((s) => s.name.split(" ").pop()).join(", ")}.`,
-    "Answer questions as instructed in each section.",
-    `Time allowed: ${time}.`,
-    "Write your Examination Number on every page of your answer booklet.",
-    "Cellular phones and any unauthorised materials are not allowed in the examination room.",
+  if (full) return blueprint.instructions;
+
+  const total = sections.reduce((n, s) => n + s.questions.length, 0);
+  const shortened = [
+    sections.length > 1
+      ? `This paper consists of ${sections.length} sections with a total of ${total} questions.`
+      : `This paper consists of ${total} question${total > 1 ? "s" : ""}.`,
+    "Answer all questions unless instructed otherwise.",
+    ...blueprint.instructions.slice(2),
   ];
-  if (nationalRef) {
-    list.push(`This paper follows the ${nationalRef} format issued by NECTA for the revised curriculum.`);
-  }
-  if (config.level !== "primary") {
-    list.push("Non-programmable calculators and mathematical tables may be used where necessary.");
-  }
-  return list;
+  return [...shortened, `Time allowed: ${formatDuration(duration)}.`];
+}
+
+export function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} Minutes`;
+  return `${h}:${String(m).padStart(2, "0")} Hours`;
 }

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Printer, RefreshCw, Wand2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Printer, RefreshCw, Sparkles, Wand2 } from "lucide-react";
 import {
   EXAM_TYPES,
   LEVELS,
@@ -9,12 +10,14 @@ import {
   type ExamTypeId,
   type LevelId,
 } from "@/data/curriculum";
-import { generatePaper } from "@/lib/exam-generator";
+import { availableBlueprints, generatePaper, type QPart } from "@/lib/exam-generator";
+import { generateAiQuestions } from "@/lib/ai-questions.functions";
 import { PaperView } from "@/components/exam/paper-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/generate")({
   head: () => ({
@@ -30,6 +33,8 @@ export const Route = createFileRoute("/generate")({
         property: "og:description",
         content: "Instant test, mid-term, terminal, annual, mock and pre-NECTA papers for Tanzanian schools.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: GeneratePage,
@@ -45,11 +50,18 @@ function GeneratePage() {
   const [topics, setTopics] = useState<string[]>([]);
   const [seed, setSeed] = useState(1);
   const [answerSpace, setAnswerSpace] = useState(false);
+  const [blueprintKey, setBlueprintKey] = useState<string | undefined>(undefined);
+  const [aiParts, setAiParts] = useState<Record<string, QPart[]>>({});
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const askAi = useServerFn(generateAiQuestions);
 
   const levelData = LEVELS.find((l) => l.id === level)!;
   const subjects = subjectsForLevel(level);
   const subject = subjects.find((s) => s.code === subjectCode) ?? subjects[0]!;
   const types = examTypesForLevel(level);
+  const blueprints = availableBlueprints(subject.code, className);
+  const activeBlueprint = blueprints.find((b) => b.key === blueprintKey) ?? blueprints[0];
 
   const paper = useMemo(
     () =>
@@ -57,13 +69,15 @@ function GeneratePage() {
         level,
         className,
         subjectCode: subject.code,
+        blueprintKey: activeBlueprint?.key,
         examType,
         schoolName,
         year,
         topics,
         seed,
+        aiParts,
       }),
-    [level, className, subject.code, examType, schoolName, year, topics, seed],
+    [level, className, subject.code, activeBlueprint?.key, examType, schoolName, year, topics, seed, aiParts],
   );
 
   function changeLevel(next: LevelId) {
@@ -72,10 +86,44 @@ function GeneratePage() {
     setClassName(nextLevel.classes[nextLevel.classes.length - 1]!);
     setSubjectCode(subjectsForLevel(next)[0]!.code);
     setTopics([]);
+    setBlueprintKey(undefined);
+    setAiParts({});
   }
 
   function toggleTopic(t: string) {
+    setAiParts({});
     setTopics((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  }
+
+  async function writeWithAi() {
+    setAiBusy(true);
+    try {
+      const slots = paper.slotIndex.slice(0, 30);
+      const result = await askAi({
+        data: {
+          subject: subject.name,
+          level: levelData.name,
+          className,
+          examName: EXAM_TYPES.find((t) => t.id === examType)!.name,
+          slots: slots.map((s) => ({ topic: s.topic, kind: s.kind, marks: s.marks })),
+        },
+      });
+      if (result.error || !result.questions.length) {
+        toast.error(result.error ?? "No questions were produced.");
+        return;
+      }
+      const next: Record<string, QPart[]> = {};
+      result.questions.forEach((q, i) => {
+        const slot = slots[i];
+        if (slot && q.parts.length) next[slot.key] = q.parts;
+      });
+      setAiParts(next);
+      toast.success(`${Object.keys(next).length} questions rewritten by AI.`);
+    } catch {
+      toast.error("The question writer is unavailable right now.");
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   return (
@@ -83,8 +131,8 @@ function GeneratePage() {
       <div className="no-print">
         <h1 className="text-3xl font-bold">Exam paper generator</h1>
         <p className="mt-2 text-muted-foreground">
-          Pick a level, class, subject and exam type. The paper is built on the matching NECTA
-          section structure and scaled to the exam's purpose.
+          Papers are built on blueprints transcribed from real NECTA papers — the same sections, mark
+          weights, question order and instructions.
         </p>
       </div>
 
@@ -109,7 +157,11 @@ function GeneratePage() {
           <Field label="Class">
             <select
               value={className}
-              onChange={(e) => setClassName(e.target.value)}
+              onChange={(e) => {
+                setClassName(e.target.value);
+                setBlueprintKey(undefined);
+                setAiParts({});
+              }}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               {levelData.classes.map((c) => (
@@ -124,6 +176,8 @@ function GeneratePage() {
               onChange={(e) => {
                 setSubjectCode(e.target.value);
                 setTopics([]);
+                setBlueprintKey(undefined);
+                setAiParts({});
               }}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
@@ -135,12 +189,34 @@ function GeneratePage() {
             </select>
           </Field>
 
+          {blueprints.length > 1 && (
+            <Field label="Paper">
+              <select
+                value={activeBlueprint?.key}
+                onChange={(e) => {
+                  setBlueprintKey(e.target.value);
+                  setAiParts({});
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {blueprints.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.paperCode} {b.paperName}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
           <Field label="Examination type">
             <div className="grid gap-1.5">
               {types.map((t) => (
                 <button
                   key={t.id}
-                  onClick={() => setExamType(t.id)}
+                  onClick={() => {
+                    setExamType(t.id);
+                    setAiParts({});
+                  }}
                   className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                     examType === t.id
                       ? "border-primary bg-primary/8 text-foreground"
@@ -148,7 +224,9 @@ function GeneratePage() {
                   }`}
                 >
                   <span className="font-medium">{t.name}</span>
-                  <span className="block text-xs text-muted-foreground">{t.swahili} · {t.when}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t.swahili} · {t.when}
+                  </span>
                 </button>
               ))}
             </div>
@@ -195,12 +273,28 @@ function GeneratePage() {
             <Switch id="answer-space" checked={answerSpace} onCheckedChange={setAnswerSpace} />
           </div>
 
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => setSeed((s) => s + 1)}>
-              <RefreshCw className="mr-2 size-4" /> Reshuffle
-            </Button>
-            <Button variant="secondary" onClick={() => window.print()}>
-              <Printer className="mr-2 size-4" /> Print
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  setSeed((s) => s + 1);
+                  setAiParts({});
+                }}
+              >
+                <RefreshCw className="mr-2 size-4" /> Reshuffle
+              </Button>
+              <Button variant="secondary" onClick={() => window.print()}>
+                <Printer className="mr-2 size-4" /> Print
+              </Button>
+            </div>
+            <Button variant="outline" className="w-full" onClick={writeWithAi} disabled={aiBusy}>
+              {aiBusy ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 size-4" />
+              )}
+              {aiBusy ? "Writing fresh questions…" : "Write fresh questions with AI"}
             </Button>
           </div>
         </aside>
@@ -209,9 +303,12 @@ function GeneratePage() {
           <div className="no-print mb-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Wand2 className="size-4 text-primary" />
             <span>
-              {paper.sections.length} sections · {paper.totalMarks} marks ·{" "}
-              {EXAM_TYPES.find((t) => t.id === examType)!.name}
+              {paper.sections.length} section{paper.sections.length > 1 ? "s" : ""} · {paper.totalMarks} marks
+              · {EXAM_TYPES.find((t) => t.id === examType)!.name}
             </span>
+            {activeBlueprint && (
+              <span className="rounded-full bg-secondary px-2 py-0.5">{activeBlueprint.sourceNote}</span>
+            )}
           </div>
           <PaperView paper={paper} showAnswerSpace={answerSpace} />
         </div>
