@@ -507,7 +507,7 @@ export const ALEVEL_BANK: Record<string, Builder[]> = {
   ],
 };
 
-export const MATH_SUBJECT_CODES = new Set(["04", "041", "142"]);
+export const MATH_SUBJECT_CODES = new Set(["04", "041", "131"]);
 
 export function mathBuilders(level: string, topic: string, kind: string): Builder[] | undefined {
   if (level === "primary") {

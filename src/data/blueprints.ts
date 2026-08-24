@@ -13,7 +13,7 @@
 
 import type { LevelId } from "./curriculum";
 
-export type QuestionKind = "objective" | "short" | "structured" | "essay";
+export type QuestionKind = "objective" | "short" | "structured" | "essay" | "practical";
 
 export interface Slot {
   /** Syllabus topic examined at this question number. */
@@ -27,7 +27,7 @@ export interface BlueprintSection {
   kind: QuestionKind;
   slots: Slot[];
   /** Number of questions a candidate must answer (defaults to all). */
-  choose?: number;
+  choose?: number | undefined;
 }
 
 export interface Blueprint {
@@ -42,8 +42,8 @@ export interface Blueprint {
   /** Verbatim-style instruction block used on the printed paper. */
   instructions: string[];
   /** Extra furniture the real paper carries. */
-  omrSheet?: boolean;
-  assessorGrid?: boolean;
+  omrSheet?: boolean | undefined;
+  assessorGrid?: boolean | undefined;
   sections: BlueprintSection[];
   sourceNote: string;
 }
@@ -200,7 +200,7 @@ export const BLUEPRINTS: Blueprint[] = [
   },
   {
     key: "142-1-acsee",
-    subjectCode: "142",
+    subjectCode: "131",
     level: "alevel",
     classNames: ["Form VI", "Form V"],
     paperCode: "142/1",
@@ -237,7 +237,7 @@ export const BLUEPRINTS: Blueprint[] = [
   },
   {
     key: "142-2-acsee",
-    subjectCode: "142",
+    subjectCode: "131",
     level: "alevel",
     classNames: ["Form VI", "Form V"],
     paperCode: "142/2",
