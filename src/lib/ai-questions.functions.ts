@@ -25,7 +25,19 @@ Write questions exactly in NECTA house style:
 - Structured questions split into parts labelled "(a)", "(b)", with "(a) (i)" / "(a) (ii)" where needed.
 - Part (a) is a plain skill/knowledge item; part (b) sets the same skill in a real Tanzanian context (shillings, shambas, buses, districts, local businesses).
 - Multiple choice questions have exactly four plausible options, one correct.
+- Never write mark allocations inside the question text; marks are printed by the paper itself.
+- Write mathematics in plain Unicode (x², √2, π, ≤, ∫, θ) — never LaTeX, never $ delimiters or \\( \\).
 - Never mention that the questions are AI generated, never add answers or explanations.`;
+
+/** Strip LaTeX delimiters and any mark tags the model added to the text. */
+function clean(text: string): string {
+  return text
+    .replace(/\\[()[\]]/g, "")
+    .replace(/\$+/g, "")
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\s*\(\s*\d+\s*marks?\s*\)\s*$/i, "")
+    .trim();
+}
 
 export const generateAiQuestions = createServerFn({ method: "POST" })
   .inputValidator((data: Input) => {
@@ -93,7 +105,9 @@ The mark allocation must match the slot.`;
 
     const questions = (parsed.questions ?? []).slice(0, data.slots.length).map((q, i) => ({
       topic: data.slots[i]?.topic ?? "",
-      parts: (q.parts ?? []).filter((part) => typeof part?.text === "string" && part.text.trim().length > 0),
+      parts: (q.parts ?? [])
+        .filter((part) => typeof part?.text === "string" && part.text.trim().length > 0)
+        .map((part) => ({ ...part, text: clean(part.text) })),
     }));
 
     if (questions.length === 0) return { questions: [], error: "No questions were produced. Try again." };
