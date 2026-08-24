@@ -20,6 +20,15 @@ export type Builder = (r: Rand) => QPart[];
 const p = (label: string, text: string): QPart => ({ label, text });
 const one = (text: string): QPart[] => [{ text }];
 
+/** Two distinct Tanzanian names, as NECTA uses in sharing questions. */
+const twoNames = (r: Rand): [string, string] => {
+  const first = pick(r, TZ_NAMES);
+  let second = pick(r, TZ_NAMES);
+  let guard = 0;
+  while (second === first && guard++ < 8) second = pick(r, TZ_NAMES);
+  return [first, second];
+};
+
 /* ------------------------------------------------------------------ */
 /* PRIMARY (PSLE 04E) — multiple choice + short answer                 */
 /* ------------------------------------------------------------------ */
@@ -257,7 +266,7 @@ export const OLEVEL_BANK: Record<string, Builder[]> = {
       const boys = ri(r, 20, 40);
       const girls = ri(r, 10, 25);
       return [
-        p("(a)", `Given the universal set U = {${ri(r, 10, 15)}, 30, 45, 60, 75} and the subsets A = {15, 45} and B = {30, 60}, find (A ∪ B)′ and hence represent this information using a Venn diagram.`),
+        p("(a)", `Given the universal set U = {15, 30, 45, 60, 75} and the subsets A = {15, 45} and B = {30, 60}, find (A ∪ B)′ and hence represent this information using a Venn diagram.`),
         p("(b) (i)", `In a class of ${boys + girls} students, ${boys} are boys and ${girls} are girls. If a student is chosen at random, what is the probability that the student is a boy?`),
         p("(b) (ii)", `${pick(r, TZ_NAMES)} has two shirts, blue and red, and three pairs of trousers: black, green and yellow. Using a tree diagram, find the probability of putting on a blue shirt and black trousers.`),
       ];
@@ -311,8 +320,9 @@ export const OLEVEL_BANK: Record<string, Builder[]> = {
   "Ratios, profit and loss and accounts": [
     (r) => {
       const total = ri(r, 6, 14) * 8000;
+      const [n1, n2] = twoNames(r);
       return [
-        p("(a)", `${pick(r, TZ_NAMES)} and ${pick(r, TZ_NAMES)} shared ${tsh(total)} in the ratio 3 : 5 respectively. Find the difference between their shares.`),
+        p("(a)", `${n1} and ${n2} shared ${tsh(total)} in the ratio 3 : 5 respectively. Find the difference between their shares.`),
         p("(b)", `Mr. ${pick(r, TZ_NAMES)} recorded the transactions of his business in February in a cash account: capital ${tsh(1500000)}, sales ${tsh(1200000)} and ${tsh(800000)}, purchases ${tsh(1000000)} and ${tsh(1400000)}, transport ${tsh(200000)}. Using this cash account, extract the trial balance as at 28th February.`),
       ];
     },
@@ -507,7 +517,7 @@ export const ALEVEL_BANK: Record<string, Builder[]> = {
   ],
 };
 
-export const MATH_SUBJECT_CODES = new Set(["04", "041", "142"]);
+export const MATH_SUBJECT_CODES = new Set(["04", "041", "131"]);
 
 export function mathBuilders(level: string, topic: string, kind: string): Builder[] | undefined {
   if (level === "primary") {

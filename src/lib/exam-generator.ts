@@ -23,14 +23,14 @@ export interface GenerateConfig {
   level: LevelId;
   className: string;
   subjectCode: string;
-  blueprintKey?: string;
+  blueprintKey?: string | undefined;
   examType: ExamTypeId;
   schoolName: string;
   year: number;
   topics: string[];
   seed: number;
   /** Questions supplied by the AI writer, keyed by "sectionIndex:slotIndex". */
-  aiParts?: Record<string, QPart[]>;
+  aiParts?: Record<string, QPart[]> | undefined;
 }
 
 export interface GeneratedQuestion {
