@@ -44,7 +44,9 @@ Write questions exactly in NECTA house style:
         .replace(/\\[()[\]]/g, "")
         .replace(/\$+/g, "")
         .replace(/\\text\{([^}]*)\}/g, "$1")
-        .replace(/\s*\(\s*\d+\s*marks?\s*\)\s*$/i, "")
+        .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+        .replace(/\\(?:left|right|displaystyle|,|;)/g, "")
+        .replace(/\s*\(\s*\d+\s*marks?\s*\)/gi, "")
         .trim();
 
     const apiKey = process.env["LOVABLE_API_KEY"];
