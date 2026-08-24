@@ -19,26 +19,6 @@ interface Input {
   slots: AiSlotRequest[];
 }
 
-const SYSTEM = `You are a senior Tanzanian NECTA examiner setting school examination papers.
-Write questions exactly in NECTA house style:
-- Use NECTA command words: State, Outline, Briefly explain, Determine, Evaluate, Find, Show that, With examples, Justify.
-- Structured questions split into parts labelled "(a)", "(b)", with "(a) (i)" / "(a) (ii)" where needed.
-- Part (a) is a plain skill/knowledge item; part (b) sets the same skill in a real Tanzanian context (shillings, shambas, buses, districts, local businesses).
-- Multiple choice questions have exactly four plausible options, one correct.
-- Never write mark allocations inside the question text; marks are printed by the paper itself.
-- Write mathematics in plain Unicode (x², √2, π, ≤, ∫, θ) — never LaTeX, never $ delimiters or \\( \\).
-- Never mention that the questions are AI generated, never add answers or explanations.`;
-
-/** Strip LaTeX delimiters and any mark tags the model added to the text. */
-function clean(text: string): string {
-  return text
-    .replace(/\\[()[\]]/g, "")
-    .replace(/\$+/g, "")
-    .replace(/\\text\{([^}]*)\}/g, "$1")
-    .replace(/\s*\(\s*\d+\s*marks?\s*\)\s*$/i, "")
-    .trim();
-}
-
 export const generateAiQuestions = createServerFn({ method: "POST" })
   .inputValidator((data: Input) => {
     if (!data || !Array.isArray(data.slots) || data.slots.length === 0) {
@@ -48,6 +28,25 @@ export const generateAiQuestions = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }): Promise<{ questions: AiQuestion[]; error?: string }> => {
+    const SYSTEM = `You are a senior Tanzanian NECTA examiner setting school examination papers.
+Write questions exactly in NECTA house style:
+- Use NECTA command words: State, Outline, Briefly explain, Determine, Evaluate, Find, Show that, With examples, Justify.
+- Structured questions split into parts labelled "(a)", "(b)", with "(a) (i)" / "(a) (ii)" where needed.
+- Part (a) is a plain skill/knowledge item; part (b) sets the same skill in a real Tanzanian context (shillings, shambas, buses, districts, local businesses).
+- Multiple choice questions have exactly four plausible options, one correct.
+- Never write mark allocations inside the question text; marks are printed by the paper itself.
+- Write mathematics in plain Unicode (x², √2, π, ≤, ∫, θ) — never LaTeX, never $ delimiters or \\( \\).
+- Never mention that the questions are AI generated, never add answers or explanations.`;
+
+    /** Strip LaTeX delimiters and any mark tags the model added to the text. */
+    const clean = (text: string): string =>
+      text
+        .replace(/\\[()[\]]/g, "")
+        .replace(/\$+/g, "")
+        .replace(/\\text\{([^}]*)\}/g, "$1")
+        .replace(/\s*\(\s*\d+\s*marks?\s*\)\s*$/i, "")
+        .trim();
+
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { questions: [], error: "AI is not configured for this project." };
 
