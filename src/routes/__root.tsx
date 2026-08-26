@@ -93,6 +93,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Generate NECTA-format examination papers for Tanzanian Primary, Ordinary and Advanced Level schools.",
       },
       { property: "og:type", content: "website" },
+      // Colours the browser chrome on Android and the tab strip on desktop.
+      { name: "theme-color", content: "#16235b" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "ExamsTZ — Tanzanian Exam Paper Generator" },
       {
@@ -112,7 +114,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      // SVG first for anything modern; the .ico is the legacy fallback and the
+      // touch icon is what iOS puts on a home screen.
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/site.webmanifest" },
     ],
   }),
   shellComponent: RootShell,

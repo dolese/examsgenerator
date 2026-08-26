@@ -1,0 +1,50 @@
+{
+  "name": "ExamsTZ — Tanzanian Exam Paper Generator",
+  "short_name": "ExamsTZ",
+  "description": "Build NECTA-format examination papers for Tanzanian schools — SFNA, PSLE, FTNA, CSEE and ACSEE, across Primary, Ordinary and Advanced Level.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#16235b",
+  "lang": "en",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Generate a paper",
+      "short_name": "Generate",
+      "url": "/generate"
+    },
+    {
+      "name": "Set a whole exam series",
+      "short_name": "Series",
+      "url": "/series"
+    }
+  ]
+}

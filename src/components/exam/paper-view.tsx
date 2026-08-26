@@ -201,10 +201,6 @@ export function PaperView({
           special answer sheet (OMR) using an HB pencil.
         </p>
       )}
-
-      <p className="mt-10 text-center text-xs font-semibold uppercase tracking-widest">
-        End of paper — Mwisho wa mtihani
-      </p>
     </div>
   );
 }
