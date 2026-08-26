@@ -1,26 +1,90 @@
+import { Pencil } from "lucide-react";
 import type { GeneratedPaper } from "@/lib/exam-generator";
 import { formatDuration } from "@/lib/exam-generator";
 
 const LETTERS = ["A", "B", "C", "D", "E"];
 
-export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; showAnswerSpace: boolean }) {
+/** NECTA says "Assessment Number" on an assessment and "Examination Number" on
+ *  an examination, in whichever language the paper is set. */
+function numberLabel(paper: GeneratedPaper): string {
+  if (paper.medium === "sw") {
+    return paper.assessorGrid ? "Namba ya Upimaji ya Mtahiniwa" : "Namba ya Mtihani ya Mtahiniwa";
+  }
+  return paper.assessorGrid ? "Candidate's Assessment Number" : "Candidate's Examination Number";
+}
+
+export function PaperView({
+  paper,
+  showAnswerSpace,
+  onEdit,
+  editedKeys,
+  onEditHeader,
+  headerEdited,
+}: {
+  paper: GeneratedPaper;
+  showAnswerSpace: boolean;
+  /** Opens the editor for one question. Omitted when editing is not offered. */
+  onEdit?: ((key: string) => void) | undefined;
+  /** Slot keys carrying an override, so an edited question can be marked. */
+  editedKeys?: ReadonlySet<string> | undefined;
+  /** Opens the header and instructions editor. */
+  onEditHeader?: (() => void) | undefined;
+  headerEdited?: boolean | undefined;
+}) {
   return (
-    <div className="paper-sheet mx-auto w-full max-w-[820px] rounded-sm px-8 py-10 text-[15px] leading-relaxed sm:px-12">
-      <div className="text-center">
-        <p className="text-sm font-bold uppercase tracking-widest">{paper.schoolName}</p>
-        <p className="mt-1 text-xs uppercase tracking-wider">
-          {paper.nationalRef ? `${paper.nationalRef} format` : "School examination"} · {paper.className}
+    <div className="paper-sheet mx-auto w-full max-w-[820px] rounded-sm px-5 py-8 text-[15px] leading-relaxed sm:px-8 sm:py-10 md:px-12">
+      {/* An FTNA-style paper is written on, so the number goes above the
+          header — the way NECTA prints it. Everything else takes a signed box
+          after the instructions. */}
+      {paper.numberAtTop && (
+        <p className="mb-6 flex items-end justify-end gap-2 text-xs font-semibold">
+          <span>{numberLabel(paper)}</span>
+          <span className="w-48 border-b border-dotted border-black/60" />
         </p>
-        <h2 className="mt-4 text-lg font-bold uppercase">{paper.title}</h2>
-        <p className="mt-1 text-base font-bold uppercase">
+      )}
+
+      <div className="group/h relative text-center">
+        {/* Same margin pencil as a question, so the whole sheet is edited the
+            same way. Never printed. */}
+        {onEditHeader && (
+          <button
+            type="button"
+            onClick={onEditHeader}
+            aria-label="Edit the header and instructions"
+            className="no-print absolute -left-9 top-0 hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/h:opacity-100 md:flex"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+        )}
+        {headerEdited && (
+          <span
+            className="no-print absolute -left-9 top-8 hidden text-[10px] text-green md:block"
+            title="Header edited by hand"
+          >
+            ✎
+          </span>
+        )}
+        {paper.authority.map((line, i) => (
+          <p key={i} className="text-xs font-semibold uppercase tracking-wide">
+            {line}
+          </p>
+        ))}
+        <p
+          className={`text-sm font-bold uppercase tracking-widest ${paper.authority.length ? "mt-2" : ""}`}
+        >
+          {paper.schoolName}
+        </p>
+        <h2 className="mt-3 text-base font-bold uppercase tracking-wide">{paper.examLine}</h2>
+        <p className="mt-3 text-base font-bold uppercase">
           {paper.paperCode} {paper.subjectLine}
         </p>
-        <p className="mt-1 text-xs italic">(For Both School and Private Candidates)</p>
-        <div className="mt-3 flex justify-between text-xs font-semibold uppercase">
-          <span>Time: {formatDuration(paper.duration)}</span>
-          <span>Year: {paper.year}</span>
-          <span>Total marks: {paper.totalMarks}</span>
-        </div>
+      </div>
+
+      {/* Time left, year right — and no total marks: NECTA states the marks in
+          the instructions, never in the header. */}
+      <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-semibold">
+        <span>{paper.timeLabel}</span>
+        <span>{paper.yearLabel}</span>
       </div>
 
       <hr className="my-5 border-black/40" />
@@ -34,12 +98,12 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
         </ol>
       </div>
 
-      <div className="mt-4 flex items-center gap-3 border border-black/50 p-2 text-xs font-semibold uppercase">
-        <span>
-          {paper.assessorGrid ? "Candidate's Assessment Number" : "Candidate's Examination Number"}:
-        </span>
-        <span className="flex-1 border-b border-dotted border-black/60" />
-      </div>
+      {!paper.numberAtTop && (
+        <div className="mt-4 flex items-center gap-3 border border-black/50 p-2 text-xs font-semibold uppercase">
+          <span>{numberLabel(paper)}:</span>
+          <span className="flex-1 border-b border-dotted border-black/60" />
+        </div>
+      )}
 
       {paper.assessorGrid && <AssessorGrid count={paper.sections[0]?.questions.length ?? 10} />}
 
@@ -54,9 +118,31 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
 
           <ol className="mt-4 space-y-5">
             {section.questions.map((q, qi) => (
-              <li key={qi} className="text-sm">
+              <li key={qi} className="group/q relative text-sm">
+                {/* The pencil sits in the margin and never prints, so the sheet
+                    on screen is the sheet that comes out of the printer. */}
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(`${si}:${qi}`)}
+                    aria-label={`Edit question ${q.number.replace(/\.$/, "")}`}
+                    className="no-print absolute -left-9 top-0 hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/q:opacity-100 md:flex"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                )}
                 <div className="flex gap-2">
-                  <span className="min-w-8 font-semibold">{q.number}</span>
+                  <span className="min-w-8 font-semibold">
+                    {q.number}
+                    {editedKeys?.has(`${si}:${qi}`) && (
+                      <span
+                        className="no-print ml-1 align-super text-[10px] font-normal text-green"
+                        title="Edited by hand"
+                      >
+                        ✎
+                      </span>
+                    )}
+                  </span>
                   <div className="flex-1 space-y-1.5">
                     {q.parts.map((part, pi) => (
                       <div key={pi} className="flex gap-2">
@@ -65,7 +151,10 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
                           <p className="whitespace-pre-line">
                             {part.text}
                             {!q.objective && pi === q.parts.length - 1 && (
-                              <span className="whitespace-nowrap font-semibold"> ({q.marks} marks)</span>
+                              <span className="whitespace-nowrap font-semibold">
+                                {" "}
+                                ({q.marks} marks)
+                              </span>
                             )}
                           </p>
                           {part.options && (
@@ -77,14 +166,19 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
                               ))}
                             </ol>
                           )}
+                          {part.listA && part.listB && (
+                            <MatchingLists listA={part.listA} listB={part.listB} />
+                          )}
                         </div>
                       </div>
                     ))}
                     {showAnswerSpace && !q.objective && (
                       <div className="mt-2 space-y-3 pt-1">
-                        {Array.from({ length: Math.min(8, Math.ceil(q.marks / 2)) }).map((_, li) => (
-                          <div key={li} className="border-b border-dotted border-black/40" />
-                        ))}
+                        {Array.from({ length: Math.min(8, Math.ceil(q.marks / 2)) }).map(
+                          (_, li) => (
+                            <div key={li} className="border-b border-dotted border-black/40" />
+                          ),
+                        )}
                       </div>
                     )}
                   </div>
@@ -97,8 +191,8 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
 
       {paper.omrSheet && (
         <p className="mt-8 border border-black/40 p-2 text-center text-xs italic">
-          Answers to questions 1 to {paper.sections[0]?.questions.length ?? 40} are shaded on the special
-          answer sheet (OMR) using an HB pencil.
+          Answers to questions 1 to {paper.sections[0]?.questions.length ?? 40} are shaded on the
+          special answer sheet (OMR) using an HB pencil.
         </p>
       )}
 
@@ -109,36 +203,82 @@ export function PaperView({ paper, showAnswerSpace }: { paper: GeneratedPaper; s
   );
 }
 
+const ROMAN = ["(i)", "(ii)", "(iii)", "(iv)", "(v)", "(vi)", "(vii)", "(viii)"];
+const RESPONSE_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+
+function MatchingLists({ listA, listB }: { listA: string[]; listB: string[] }) {
+  return (
+    <div className="scroll-x mt-2">
+      <table className="w-full min-w-[420px] border-collapse text-sm">
+        <thead>
+          <tr>
+            <th className="w-1/2 border border-black/50 px-2 py-1 text-left font-semibold">
+              LIST A
+            </th>
+            <th className="border border-black/50 px-2 py-1 text-left font-semibold">LIST B</th>
+          </tr>
+        </thead>
+        <tbody>
+          {listA.map((cue, i) => (
+            <tr key={i}>
+              <td className="border border-black/50 px-2 py-1 align-top">
+                {ROMAN[i] ?? `(${i + 1})`} {cue}
+              </td>
+              <td className="border border-black/50 px-2 py-1 align-top">
+                {listB[i] !== undefined ? `${RESPONSE_LETTERS[i]}. ${listB[i]}` : ""}
+              </td>
+            </tr>
+          ))}
+          {listB.slice(listA.length).map((response, i) => (
+            <tr key={`extra-${i}`}>
+              <td className="border border-black/50 px-2 py-1" />
+              <td className="border border-black/50 px-2 py-1 align-top">
+                {RESPONSE_LETTERS[listA.length + i]}. {response}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function AssessorGrid({ count }: { count: number }) {
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
   return (
-    <table className="mt-4 w-full border-collapse text-center text-[11px]">
-      <caption className="mb-1 text-left text-[11px] font-semibold uppercase">For assessor's use only</caption>
-      <tbody>
-        <tr>
-          <th className="border border-black/50 px-1 py-1 text-left font-semibold">Question number</th>
-          {numbers.map((n) => (
-            <th key={n} className="border border-black/50 px-1 py-1 font-normal">
-              {n}
+    <div className="scroll-x mt-4">
+      <table className="w-full min-w-[520px] border-collapse text-center text-[11px]">
+        <caption className="mb-1 text-left text-[11px] font-semibold uppercase">
+          For assessor's use only
+        </caption>
+        <tbody>
+          <tr>
+            <th className="border border-black/50 px-1 py-1 text-left font-semibold">
+              Question number
             </th>
-          ))}
-          <th className="border border-black/50 px-1 py-1">Total</th>
-        </tr>
-        <tr>
-          <td className="border border-black/50 px-1 py-2 text-left">Score</td>
-          {numbers.map((n) => (
-            <td key={n} className="border border-black/50 px-1 py-2" />
-          ))}
-          <td className="border border-black/50" />
-        </tr>
-        <tr>
-          <td className="border border-black/50 px-1 py-2 text-left">Assessor's initials</td>
-          {numbers.map((n) => (
-            <td key={n} className="border border-black/50 px-1 py-2" />
-          ))}
-          <td className="border border-black/50" />
-        </tr>
-      </tbody>
-    </table>
+            {numbers.map((n) => (
+              <th key={n} className="border border-black/50 px-1 py-1 font-normal">
+                {n}
+              </th>
+            ))}
+            <th className="border border-black/50 px-1 py-1">Total</th>
+          </tr>
+          <tr>
+            <td className="border border-black/50 px-1 py-2 text-left">Score</td>
+            {numbers.map((n) => (
+              <td key={n} className="border border-black/50 px-1 py-2" />
+            ))}
+            <td className="border border-black/50" />
+          </tr>
+          <tr>
+            <td className="border border-black/50 px-1 py-2 text-left">Assessor's initials</td>
+            {numbers.map((n) => (
+              <td key={n} className="border border-black/50 px-1 py-2" />
+            ))}
+            <td className="border border-black/50" />
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
