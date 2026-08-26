@@ -24,7 +24,7 @@
     "db:down": "docker compose down",
     "db:test": "tsx --env-file-if-exists=.env scripts/test-question-bank.ts",
     "db:seed": "tsx --env-file-if-exists=.env scripts/seed-bank-from-paper.ts",
-    "test": "tsx scripts/test-ai-answers.ts && tsx scripts/test-invite-codes.ts && tsx scripts/test-question-edits.ts && tsx scripts/test-paper-variety.ts && tsx scripts/test-topic-match.ts && tsx scripts/test-weights.ts && tsx --env-file-if-exists=.env scripts/test-question-bank.ts"
+    "test": "tsx scripts/test-ai-answers.ts && tsx scripts/test-invite-codes.ts && tsx scripts/test-question-edits.ts && tsx scripts/test-matching.ts && tsx scripts/test-paper-variety.ts && tsx scripts/test-topic-match.ts && tsx scripts/test-weights.ts && tsx --env-file-if-exists=.env scripts/test-question-bank.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

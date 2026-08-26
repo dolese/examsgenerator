@@ -212,37 +212,48 @@ export function PaperView({
 const ROMAN = ["(i)", "(ii)", "(iii)", "(iv)", "(v)", "(vi)", "(vii)", "(viii)"];
 const RESPONSE_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
 
+/**
+ * A NECTA matching question is two columns, not a grid: each list runs down its
+ * own cell independently. Boxing every item into its own row would draw a table
+ * the real papers do not have — and worse, it would sit cue (i) beside response
+ * A, hinting at an alignment that is not the answer. List B is deliberately
+ * longer than List A, so the rows could not line up even in principle.
+ */
 function MatchingLists({ listA, listB }: { listA: string[]; listB: string[] }) {
   return (
     <div className="scroll-x mt-2">
       <table className="w-full min-w-[420px] border-collapse text-sm">
         <thead>
           <tr>
-            <th className="w-1/2 border border-black/50 px-2 py-1 text-left font-semibold">
-              LIST A
+            <th className="w-1/2 border border-black/50 px-2 py-1 text-center font-semibold">
+              List A
             </th>
-            <th className="border border-black/50 px-2 py-1 text-left font-semibold">LIST B</th>
+            <th className="border border-black/50 px-2 py-1 text-center font-semibold">List B</th>
           </tr>
         </thead>
         <tbody>
-          {listA.map((cue, i) => (
-            <tr key={i}>
-              <td className="border border-black/50 px-2 py-1 align-top">
-                {ROMAN[i] ?? `(${i + 1})`} {cue}
-              </td>
-              <td className="border border-black/50 px-2 py-1 align-top">
-                {listB[i] !== undefined ? `${RESPONSE_LETTERS[i]}. ${listB[i]}` : ""}
-              </td>
-            </tr>
-          ))}
-          {listB.slice(listA.length).map((response, i) => (
-            <tr key={`extra-${i}`}>
-              <td className="border border-black/50 px-2 py-1" />
-              <td className="border border-black/50 px-2 py-1 align-top">
-                {RESPONSE_LETTERS[listA.length + i]}. {response}
-              </td>
-            </tr>
-          ))}
+          <tr>
+            <td className="border border-black/50 px-2 py-2 align-top">
+              <ol className="space-y-2">
+                {listA.map((cue, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="shrink-0">{ROMAN[i] ?? `(${i + 1})`}</span>
+                    <span>{cue}</span>
+                  </li>
+                ))}
+              </ol>
+            </td>
+            <td className="border border-black/50 px-2 py-2 align-top">
+              <ol className="space-y-2">
+                {listB.map((response, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="shrink-0">{RESPONSE_LETTERS[i]}</span>
+                    <span>{response}</span>
+                  </li>
+                ))}
+              </ol>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>

@@ -612,18 +612,39 @@ export function matchingParts(
   itemCount: number,
   r: Rand,
   classTopics: string[],
-): QPart[] {
+): QPart[] | null {
   const sw = subject.medium === "sw";
   const cues = stemsFor(subject).matchingCues;
 
   // Responses come from what the class has actually been taught, so a Form II
   // paper never offers a Form IV topic as a distractor.
-  const pool = classTopics.length ? classTopics : subject.topics;
-  const others = pool.filter((t) => t !== topic);
-  const chosen = [topic, ...shuffle(r, others)].slice(0, itemCount);
-  while (chosen.length < itemCount) chosen.push(topic);
+  //
+  // Every response must be distinct. A repeated one has no unique answer, and
+  // the key — which finds a topic by its first position in List B — would
+  // silently point at the wrong letter. Padding a short list by repeating the
+  // topic, and drawing distractors without excluding what was already chosen,
+  // both used to produce exactly that.
+  const pool = [...new Set(classTopics.length ? classTopics : subject.topics)];
 
-  const distractors = shuffle(r, others).slice(0, 2);
+  // Two cues and one spare response is the least that makes a question worth
+  // asking. Kiswahili and French in Form I have two topics between them, so
+  // there is nothing to build from and the caller sets something else instead.
+  if (pool.length < 3) return null;
+
+  const others = pool.filter((t) => t !== topic);
+
+  // List B must offer more than List A needs, or the last cue is answerable by
+  // elimination alone. Where the class has too few topics to spare any — Fine
+  // Art and Music in Form I have three — the question sets fewer cues rather
+  // than exhausting the list, keeping at least two cues to match.
+  const cueCount = Math.max(2, Math.min(itemCount, pool.length - 1));
+  const chosen = [topic, ...shuffle(r, others)].slice(0, cueCount);
+
+  // Two spare responses, as NECTA sets them, drawn only from topics that are
+  // not already the answer to something.
+  const spare = others.filter((t) => !chosen.includes(t));
+  const distractors = shuffle(r, spare).slice(0, 2);
+
   const listA = chosen.map((t, i) =>
     cues[i % cues.length]!.replace("{t}", sw ? t : t.toLowerCase()),
   );

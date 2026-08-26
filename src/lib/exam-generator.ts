@@ -383,8 +383,12 @@ function partsFor(
 ): QPart[] {
   const primary = topics[0] ?? "the syllabus";
 
+  // A matching question needs enough topics to offer a spare response; where a
+  // class has too few, an ordinary question on the topic is set instead.
   if (template.kind === "matching") {
-    return matchingParts(subject, primary, template.items ?? 5, r, classTopics);
+    const matching = matchingParts(subject, primary, template.items ?? 5, r, classTopics);
+    if (matching) return matching;
+    return oneItem(subject, "short", primary, template, r, deck);
   }
 
   // A multiple-choice question is a run of items, each on its own topic.
