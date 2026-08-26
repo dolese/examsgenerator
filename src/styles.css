@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/**
+ * Hiding something until it is hovered only makes sense where hovering exists.
+ * On a touch screen there is no hover, so anything gated this way must simply
+ * stay visible rather than becoming unreachable.
+ */
+@custom-variant can-hover (@media (hover: hover));
+
 /*
  * Design system — Dolese Tech house style.
  *

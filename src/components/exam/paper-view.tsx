@@ -44,21 +44,27 @@ export function PaperView({
       )}
 
       <div className="group/h relative text-center">
-        {/* Same margin pencil as a question, so the whole sheet is edited the
-            same way. Never printed. */}
+        {/* Above 900px the pencil sits in the margin and appears on hover. There
+            is no margin on a narrow screen and no hover on a touch one, so
+            below that it becomes an ordinary button above the header. */}
         {onEditHeader && (
-          <button
-            type="button"
-            onClick={onEditHeader}
-            aria-label="Edit the header and instructions"
-            className="no-print absolute -left-9 top-0 hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/h:opacity-100 md:flex"
-          >
-            <Pencil className="size-3.5" />
-          </button>
+          <p className="no-print mb-3 flex items-center justify-center gap-2 nav:mb-0 nav:block">
+            <button
+              type="button"
+              onClick={onEditHeader}
+              aria-label="Edit the header and instructions"
+              className="no-print inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-opacity hover:text-foreground nav:absolute nav:-left-9 nav:top-0 nav:can-hover:opacity-0 nav:focus-visible:opacity-100 nav:group-hover/h:opacity-100"
+            >
+              <Pencil className="size-3.5" />
+            </button>
+            <span className="text-xs text-muted-foreground nav:hidden">
+              {headerEdited ? "Header edited" : "Edit header and instructions"}
+            </span>
+          </p>
         )}
         {headerEdited && (
           <span
-            className="no-print absolute -left-9 top-8 hidden text-[10px] text-green md:block"
+            className="no-print absolute -left-9 top-8 hidden text-[10px] text-green nav:block"
             title="Header edited by hand"
           >
             ✎
@@ -119,19 +125,19 @@ export function PaperView({
           <ol className="mt-4 space-y-5">
             {section.questions.map((q, qi) => (
               <li key={qi} className="group/q relative text-sm">
-                {/* The pencil sits in the margin and never prints, so the sheet
-                    on screen is the sheet that comes out of the printer. */}
-                {onEdit && (
-                  <button
-                    type="button"
-                    onClick={() => onEdit(`${si}:${qi}`)}
-                    aria-label={`Edit question ${q.number.replace(/\.$/, "")}`}
-                    className="no-print absolute -left-9 top-0 hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/q:opacity-100 md:flex"
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
-                )}
+                {/* Never printed either way, so the sheet on screen is the sheet
+                    that comes out of the printer. */}
                 <div className="flex gap-2">
+                  {onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(`${si}:${qi}`)}
+                      aria-label={`Edit question ${q.number.replace(/\.$/, "")}`}
+                      className="no-print inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-opacity hover:text-foreground nav:absolute nav:-left-9 nav:top-0 nav:can-hover:opacity-0 nav:focus-visible:opacity-100 nav:group-hover/q:opacity-100"
+                    >
+                      <Pencil className="size-3.5" />
+                    </button>
+                  )}
                   <span className="min-w-8 font-semibold">
                     {q.number}
                     {editedKeys?.has(`${si}:${qi}`) && (
