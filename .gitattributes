@@ -1,0 +1,8 @@
+# Normalise line endings. The repo stores LF; Railway builds on Linux, and
+# Prettier rewrites CRLF to LF, so without this every `npm run format` on
+# Windows shows ~55 files changed with no content difference.
+* text=auto eol=lf
+
+# Generated — keep out of diffs.
+src/routeTree.gen.ts linguist-generated=true
+package-lock.json linguist-generated=true

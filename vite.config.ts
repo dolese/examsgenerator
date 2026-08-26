@@ -1,15 +1,30 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig } from "vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+  plugins: [
+    tsConfigPaths(),
+    tailwindcss(),
+    tanstackStart({
+      // Route TanStack Start's bundled server entry through src/server.ts, our
+      // SSR error wrapper.
+      server: { entry: "server" },
+    }),
+    viteReact(),
+    // Railway runs a Node process, so build a plain Node server rather than an
+    // edge bundle. `PORT` is supplied by Railway at runtime.
+    nitro({ preset: "node-server" }),
+  ],
+  server: {
+    port: Number(process.env["PORT"] ?? 5173),
+    host: true,
+  },
+  preview: {
+    port: Number(process.env["PORT"] ?? 4173),
+    host: true,
   },
 });

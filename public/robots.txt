@@ -12,3 +12,8 @@ Allow: /
 
 User-agent: *
 Allow: /
+
+# Account pages have nothing to index and all three need a session anyway.
+Disallow: /sign-in
+Disallow: /papers
+Disallow: /school
