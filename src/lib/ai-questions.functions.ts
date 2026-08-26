@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import Anthropic from "@anthropic-ai/sdk";
-import { reuseFromBank, saveToBank, type BankContext } from "@/lib/question-bank";
+import { existingTexts, reuseFromBank, saveToBank, type BankContext } from "@/lib/question-bank";
 import { sanitiseParts } from "@/lib/ai-answers";
 
 export interface AiSlotRequest {
@@ -119,6 +119,18 @@ ${sw ? "Write EVERY question, option and list entry in Kiswahili." : "Write ever
         };
       }
 
+      // What the bank already holds for these slots. Without it the writer works
+      // blind: it cannot know an earlier paper already asked its question, so a
+      // slot below the reuse threshold tends to come back much the same shape
+      // with the figures moved — which is not variety.
+      const seen = await existingTexts(
+        bankContext,
+        pending.map((p) => p.slot),
+      );
+      const alreadySet = [...seen.entries()]
+        .map(([i, texts]) => `${i + 1}. ${texts.map((t) => `"${t}"`).join(" / ")}`)
+        .join("\n");
+
       const list = pending
         .map(({ slot: s }, i) => {
           const where = s.section ? `; section: ${s.section}` : "";
@@ -148,6 +160,10 @@ Every question must also carry its answer, because the paper is issued with a ma
 - On a matching part add "answerKey": an array with one entry per List A cue, each the List B letter ("A", "B", …) that answers it.
 - On every written part (short, structured, essay, practical) add "markingGuide": one line naming the points a marker awards for and how the marks split, in the style NECTA marking schemes use — e.g. "Any 4 of: soil exhaustion; falling prices; forced labour; poor transport. 2 marks each." Do not write a full model answer.${
         sw ? "\n- Write the markingGuide in Kiswahili." : ""
+      }${
+        alreadySet
+          ? `\n\nThese questions have already been set for these slots in earlier papers:\n${alreadySet}\nFor those slots, assess the same objective but set something genuinely different. Changing the names, the figures or the wording is not enough — change what the candidate has to do: a different sub-skill of the topic, a different question structure, or a different situation in which to apply it.`
+          : ""
       }`;
 
       const model = process.env["ANTHROPIC_MODEL"] ?? "claude-opus-5";

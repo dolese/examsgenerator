@@ -160,6 +160,62 @@ Overrides are stored in a `header` jsonb column added to `papers` by an
 idempotent `ALTER TABLE`, so an existing deployment picks it up on next start
 with no migration step.
 
+## Repetition across papers, not just within one
+
+`test-paper-variety.ts` proves no question repeats inside a single paper. That
+is the easy half. The harder question is what a teacher sees across the papers
+they set over a term — and `scripts/audit-repetition.ts` measures it three ways:
+
+|           | what it counts                             |
+| --------- | ------------------------------------------ |
+| verbatim  | the same sentence, word for word           |
+| skeleton  | the same sentence with the digits blanked  |
+| blueprint | the same topic, kind and skeleton together |
+
+Eight reshuffles of the same paper, before any of the work below:
+
+```
+verbatim  skeleton   subject
+   69%      22%      142 Advanced Mathematics (Form VI)
+   81%      35%      041 Basic Mathematics (Form IV)
+   79%      29%      043 Mathematics (Form II)
+   43%      43%      011 Civics (Form IV)
+```
+
+The gap between the two columns is the whole problem. A Mathematics builder
+re-rolls its figures on every draw, so "Solve 2x + 5 = 15" and "Solve 3x + 7 =
+24" are different sentences testing the identical thing in the identical shape:
+four fifths of Basic Mathematics texts were distinct, but only a third of its
+_structures_ were. That is number variation, not question variety.
+
+Where verbatim and skeleton are equal — Civics, History — the stems carry no
+digits, and the shortfall is a different one: the deck resets per paper, so
+across eight papers the same twelve stems cycle.
+
+**The deck now records a question's skeleton alongside its text**, and treats a
+renumbered question as a repeat. Form II Mathematics went from 29% to 46%
+structurally distinct, Additional Mathematics from 30% to 49%.
+
+Advanced Mathematics did not move, and that is informative: the mechanism can
+only reach for an alternative if one exists. At 22% its curated builders are
+simply too few, which is a content gap rather than a mechanism gap.
+
+**The AI writer is no longer set to work blind.** It is now told what the bank
+already holds for each slot and asked to assess the same objective differently —
+explicitly, that changing the names, the figures or the wording is not enough.
+
+### What this does not yet do
+
+- **No history across papers.** The deck lives for one paper, because it must:
+  the seed has to reproduce a paper exactly. Guaranteeing that next term's paper
+  differs from this term's needs the generated questions stored and consulted,
+  which is a schema and a privacy question, not a code change.
+- **No semantic duplicate detection.** Two questions worded differently but
+  asking the same thing would need embeddings and a vector store — a real
+  dependency and a per-question cost. For template-generated questions it is
+  also unnecessary: the generator knows the structure and does not have to infer
+  it. It would only earn its place for AI-written questions.
+
 ## Still open
 
 - **15 papers repeat a printed instruction line.** Primary classes with two or
