@@ -13,6 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CurriculumRouteImport } from './routes/curriculum'
 import { Route as FormatsRouteImport } from './routes/formats'
 import { Route as GenerateRouteImport } from './routes/generate'
+import { Route as PapersRouteImport } from './routes/papers'
+import { Route as SchoolRouteImport } from './routes/school'
+import { Route as SeriesRouteImport } from './routes/series'
+import { Route as SignInRouteImport } from './routes/sign-in'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +38,46 @@ const GenerateRoute = GenerateRouteImport.update({
   path: '/generate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PapersRoute = PapersRouteImport.update({
+  id: '/papers',
+  path: '/papers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchoolRoute = SchoolRouteImport.update({
+  id: '/school',
+  path: '/school',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeriesRoute = SeriesRouteImport.update({
+  id: '/series',
+  path: '/series',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/curriculum': typeof CurriculumRoute
   '/formats': typeof FormatsRoute
   '/generate': typeof GenerateRoute
+  '/papers': typeof PapersRoute
+  '/school': typeof SchoolRoute
+  '/series': typeof SeriesRoute
+  '/sign-in': typeof SignInRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/curriculum': typeof CurriculumRoute
   '/formats': typeof FormatsRoute
   '/generate': typeof GenerateRoute
+  '/papers': typeof PapersRoute
+  '/school': typeof SchoolRoute
+  '/series': typeof SeriesRoute
+  '/sign-in': typeof SignInRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +85,42 @@ export interface FileRoutesById {
   '/curriculum': typeof CurriculumRoute
   '/formats': typeof FormatsRoute
   '/generate': typeof GenerateRoute
+  '/papers': typeof PapersRoute
+  '/school': typeof SchoolRoute
+  '/series': typeof SeriesRoute
+  '/sign-in': typeof SignInRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/curriculum' | '/formats' | '/generate'
+  fullPaths:
+    | '/'
+    | '/curriculum'
+    | '/formats'
+    | '/generate'
+    | '/papers'
+    | '/school'
+    | '/series'
+    | '/sign-in'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/curriculum' | '/formats' | '/generate'
-  id: '__root__' | '/' | '/curriculum' | '/formats' | '/generate'
+  to:
+    | '/'
+    | '/curriculum'
+    | '/formats'
+    | '/generate'
+    | '/papers'
+    | '/school'
+    | '/series'
+    | '/sign-in'
+  id:
+    | '__root__'
+    | '/'
+    | '/curriculum'
+    | '/formats'
+    | '/generate'
+    | '/papers'
+    | '/school'
+    | '/series'
+    | '/sign-in'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +128,10 @@ export interface RootRouteChildren {
   CurriculumRoute: typeof CurriculumRoute
   FormatsRoute: typeof FormatsRoute
   GenerateRoute: typeof GenerateRoute
+  PapersRoute: typeof PapersRoute
+  SchoolRoute: typeof SchoolRoute
+  SeriesRoute: typeof SeriesRoute
+  SignInRoute: typeof SignInRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +164,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/papers': {
+      id: '/papers'
+      path: '/papers'
+      fullPath: '/papers'
+      preLoaderRoute: typeof PapersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school': {
+      id: '/school'
+      path: '/school'
+      fullPath: '/school'
+      preLoaderRoute: typeof SchoolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/series': {
+      id: '/series'
+      path: '/series'
+      fullPath: '/series'
+      preLoaderRoute: typeof SeriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +200,10 @@ const rootRouteChildren: RootRouteChildren = {
   CurriculumRoute: CurriculumRoute,
   FormatsRoute: FormatsRoute,
   GenerateRoute: GenerateRoute,
+  PapersRoute: PapersRoute,
+  SchoolRoute: SchoolRoute,
+  SeriesRoute: SeriesRoute,
+  SignInRoute: SignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

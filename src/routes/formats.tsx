@@ -14,7 +14,7 @@ export const Route = createFileRoute("/formats")({
       {
         property: "og:description",
         content:
-          "Section structure, marks and timing for every school examination type under the revised curriculum.",
+          "Section structure, question counts, marks and timing for every school examination type.",
       },
     ],
   }),
@@ -23,38 +23,46 @@ export const Route = createFileRoute("/formats")({
 
 function FormatsPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
-      <h1 className="text-3xl font-bold sm:text-4xl">How exams are structured</h1>
+    <div className="page-shell py-12 nav:py-16">
+      <h1 className="text-3xl sm:text-4xl nav:text-5xl">How exams are structured</h1>
       <p className="mt-3 max-w-3xl text-muted-foreground">
-        Every school examination in Tanzania is a scaled version of the national format. ExamsTZ
-        keeps the section pattern of the national paper and adjusts coverage, question count and
-        duration to the purpose of the exam.
+        NECTA defines only five examinations — SFNA, PSLE, FTNA, CSEE and ACSEE. Everything a school
+        writes in between borrows one of those formats. Terminal, annual, pre-mock, mock and
+        pre-NECTA papers keep the <strong>full</strong> national question count; only tests and
+        mid-terms genuinely set fewer questions.
       </p>
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         {EXAM_TYPES.map((t) => (
-          <article key={t.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+          <article key={t.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">{t.name}</h2>
                 <p className="text-sm text-muted-foreground">{t.swahili}</p>
               </div>
-              <span className="gold-surface rounded-full px-2.5 py-1 text-xs font-semibold">
-                {Math.round(t.scale * 100)}% coverage
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  t.fullFormat ? "accent-surface" : "bg-secondary text-muted-foreground"
+                }`}
+              >
+                {t.fullFormat
+                  ? "Full format"
+                  : `${Math.round(t.questionScale * 100)}% of questions`}
               </span>
             </div>
             <p className="mt-3 text-sm">{t.purpose}</p>
             <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">
-              When: {t.when} · Duration: {Math.round(t.durationFactor * 100)}% of national paper
+              Set by {t.setBy} · {t.when} · {Math.round(t.coverage * 100)}% syllabus coverage
+              {t.candidateOnly ? " · candidate classes only" : ""}
             </p>
           </article>
         ))}
       </div>
 
-      <h2 className="mt-14 text-2xl font-bold">National checkpoints by level</h2>
+      <h2 className="mt-14 text-2xl nav:text-3xl">National checkpoints by level</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         {LEVELS.map((l) => (
-          <div key={l.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+          <div key={l.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft">
             <h3 className="font-semibold">{l.name}</h3>
             <p className="text-sm text-muted-foreground">{l.swahili}</p>
             <p className="mt-3 text-sm">{l.description}</p>
@@ -70,32 +78,62 @@ function FormatsPage() {
         ))}
       </div>
 
-      <h2 className="mt-14 text-2xl font-bold">Paper structure per subject</h2>
-      <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
-        <table className="w-full min-w-[640px] text-sm">
+      <h2 className="mt-14 text-2xl nav:text-3xl">Paper structure per subject</h2>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+        Question counts are written as <em>set / answered</em> where the paper offers a choice.
+      </p>
+      <div className="scroll-x mt-4 rounded-2xl border border-border bg-card shadow-soft">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-secondary/60 text-left">
             <tr>
-              <th className="px-4 py-3 font-semibold">Code</th>
+              <th className="px-4 py-3 font-semibold">Paper</th>
               <th className="px-4 py-3 font-semibold">Subject</th>
-              <th className="px-4 py-3 font-semibold">Level</th>
+              <th className="px-4 py-3 font-semibold">Exam</th>
               <th className="px-4 py-3 font-semibold">Sections</th>
+              <th className="px-4 py-3 font-semibold">Marks</th>
               <th className="px-4 py-3 font-semibold">Time</th>
             </tr>
           </thead>
           <tbody>
-            {SUBJECTS.map((s) => (
-              <tr key={s.code + s.name} className="border-t border-border/70">
-                <td className="px-4 py-3 font-mono text-xs">{s.code}</td>
-                <td className="px-4 py-3">{s.name}</td>
-                <td className="px-4 py-3 capitalize text-muted-foreground">{s.level}</td>
-                <td className="px-4 py-3 text-muted-foreground">
-                  {s.sections
-                    .map((sec) => `${sec.name.split(" ").pop()}: ${sec.questions} × ${sec.marksPerQuestion}`)
-                    .join("  |  ")}
-                </td>
-                <td className="px-4 py-3">{s.duration} min</td>
-              </tr>
-            ))}
+            {SUBJECTS.flatMap((s) =>
+              Object.entries(s.papers).flatMap(([exam, papers]) =>
+                (papers ?? []).map((p) => {
+                  const marks = p.sections.reduce((total, sec) => {
+                    const answered = sec.answer ?? sec.questions.length;
+                    return (
+                      total +
+                      sec.questions
+                        .slice()
+                        .sort((a, b) => b.marks - a.marks)
+                        .slice(0, answered)
+                        .reduce((n, q) => n + q.marks, 0)
+                    );
+                  }, 0);
+                  return (
+                    <tr key={`${s.code}-${exam}-${p.code}`} className="border-t border-border/70">
+                      <td className="px-4 py-3 font-mono text-xs">{p.code}</td>
+                      <td className="px-4 py-3">{s.name}</td>
+                      <td className="px-4 py-3 uppercase text-muted-foreground">{exam}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {p.sections
+                          .map((sec) => {
+                            const label = sec.name ? sec.name.split(" ").pop() : "All";
+                            const answered = sec.answer ?? sec.questions.length;
+                            const shape =
+                              answered < sec.questions.length
+                                ? `${sec.questions.length}/${answered}`
+                                : `${sec.questions.length}`;
+                            return `${label}: ${shape}`;
+                          })
+                          .join("  |  ")}
+                      </td>
+                      <td className="px-4 py-3">{marks}</td>
+                      <td className="px-4 py-3">{p.duration} min</td>
+                    </tr>
+                  );
+                }),
+              ),
+            )}
           </tbody>
         </table>
       </div>
