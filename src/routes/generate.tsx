@@ -672,27 +672,26 @@ function GeneratePage() {
           )}
 
           <Field label="Examination type">
-            <div className="grid gap-1.5">
+            <select
+              value={activeType.id}
+              onChange={(e) => {
+                if (!clearOverrides()) return;
+                set({ exam: e.target.value as ExamTypeId });
+              }}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
               {types.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => {
-                    if (!clearOverrides()) return;
-                    set({ exam: t.id });
-                  }}
-                  className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                    activeType.id === t.id
-                      ? "border-primary bg-primary/8 text-foreground"
-                      : "border-border hover:bg-secondary"
-                  }`}
-                >
-                  <span className="font-medium">{t.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {t.swahili} · {t.fullFormat ? "full national format" : "reduced paper"}
-                  </span>
-                </button>
+                <option key={t.id} value={t.id}>
+                  {t.name} — {t.swahili}
+                </option>
               ))}
-            </div>
+            </select>
+            {/* The list only says which exam it is; whether that means the full
+                national paper is what actually changes the questions. */}
+            <p className="text-xs text-muted-foreground">
+              {activeType.fullFormat ? "Full national format" : "Reduced paper"} ·{" "}
+              {activeType.purpose}
+            </p>
           </Field>
 
           {activeType.termScoped && (
